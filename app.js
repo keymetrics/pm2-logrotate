@@ -80,7 +80,7 @@ function delete_old(file) {
 
     var rotated_files = [];
     for (i = 0, len = files.length; i < len; i++) {
-      if (files[i].indexOf(fileBaseName) >= 0)
+      if (files[i].startsWith(fileBaseName))
         rotated_files.push(files[i]);
     }
     rotated_files.sort().reverse();

@@ -3,6 +3,7 @@
 - [#143] rotate logs of every cluster instance
 - [#210] fix `compress` and `rotateModule` ignored when set
 - [#169] fix concurrent rotations of the same file filling the disk
+- fix retention deleting archives of apps sharing a name suffix (`api` vs `my-api`)
 
 
 # 3.0.0
