@@ -5,6 +5,7 @@ var pm2     	= require('pm2');
 var moment  	= require('moment-timezone');
 var scheduler	= require('node-schedule');
 var zlib      = require('zlib');
+var stream    = require('stream');
 
 var conf = pmx.initModule({
   widget : {
@@ -52,6 +53,7 @@ var DATE_FORMAT = conf.dateFormat || 'YYYY-MM-DD_HH-mm-ss';
 var TZ = conf.TZ;
 var ROTATE_MODULE = parseBool(conf.rotateModule, true);
 var WATCHED_FILES = [];
+var ROTATING = {}; // files being copied
 
 function get_limit_size() {
   if (conf.max_size === '')
@@ -112,38 +114,28 @@ function proceed(file) {
     }
   }
   var final_name = file.substr(0, file.length - 4) + '__' + final_time + '.log';
-  // if compression is enabled, add gz extention and create a gzip instance
+  // a copy can take longer than WORKER_INTERVAL: never rotate a file twice at once
+  if (ROTATING[file]) return;
+  ROTATING[file] = true;
+
+  var streams = [fs.createReadStream(file)];
+  // if compression is enabled, add gz extention and a gzip stream
   if (COMPRESSION) {
-    var GZIP = zlib.createGzip({ level: zlib.Z_BEST_COMPRESSION, memLevel: zlib.Z_BEST_COMPRESSION });
+    streams.push(zlib.createGzip({ level: zlib.Z_BEST_COMPRESSION, memLevel: zlib.Z_BEST_COMPRESSION }));
     final_name += ".gz";
   }
+  streams.push(fs.createWriteStream(final_name, {'flags': 'w+'}));
 
-  // create our read/write streams
-	var readStream = fs.createReadStream(file);
-	var writeStream = fs.createWriteStream(final_name, {'flags': 'w+'});
-
-  // pipe all stream
-  if (COMPRESSION)
-    readStream.pipe(GZIP).pipe(writeStream);
-  else 
-    readStream.pipe(writeStream);
-  
-
-  // listen for error
-  readStream.on('error', pmx.notify.bind(pmx));
-  writeStream.on('error', pmx.notify.bind(pmx));
-  if (COMPRESSION) {
-    GZIP.on('error', pmx.notify.bind(pmx));
-  }
-
- // when the read is done, empty the file and check for retain option
-  writeStream.on('finish', function() {
-    if (GZIP) {
-      GZIP.close();
+  // when the copy is done, empty the file and check for retain option
+  stream.pipeline(streams, function (err) {
+    if (err) {
+      delete ROTATING[file];
+      pmx.notify(err);
+      // drop the incomplete archive, the source is kept for the next try
+      return fs.unlink(final_name, function () {});
     }
-    readStream.close();
-    writeStream.close();
-    fs.truncate(file, function (err) {
+    fs.truncate(file, function (err) {
+      delete ROTATING[file];
       if (err) return pmx.notify(err);
       console.log('"' + final_name + '" has been created');
 

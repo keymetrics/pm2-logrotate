@@ -2,6 +2,7 @@
 
 - [#143] rotate logs of every cluster instance
 - [#210] fix `compress` and `rotateModule` ignored when set
+- [#169] fix concurrent rotations of the same file filling the disk
 
 
 # 3.0.0
