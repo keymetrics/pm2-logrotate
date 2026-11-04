@@ -74,6 +74,16 @@ test('rotates the logs of every cluster instance', async () => {
   assert.ok(ok, 'archives: ' + fs.readdirSync(LOGS).join(', '));
 });
 
+test('a log file shared by cluster instances is rotated once per cycle', async () => {
+  startEcosystem([writer('mrg', { instances: 2, exec_mode: 'cluster', merge_logs: true })]);
+  startLogrotate({ max_size: '1K', dateFormat: 'YYYY-MM-DD_HH-mm-ss-SSS' });
+
+  await sleep(4500);
+  const n = archives('mrg-out').length;
+  // workerInterval is 1s: one rotation per cycle, not one per instance
+  assert.ok(n >= 2 && n <= 5, 'archives: ' + archives('mrg-out'));
+});
+
 test('compress: true produces gzip archives', async () => {
   startEcosystem([writer('gz')]);
   // `pm2 set pm2-logrotate:compress true` stores the string "true"

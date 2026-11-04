@@ -176,23 +176,25 @@ function proceed_file(file, force) {
 
 
 /**
- * Apply the rotation process of all log files of `app` where the file size exceeds the`SIZE_LIMIT`.
- * 
- * @param {Object} app
+ * Apply the rotation process to the log files of all `apps`.
+ * Each file is processed once, even when shared by several processes
+ * (merge_logs in cluster mode, same file for out and err...).
+ *
+ * @param {Array} apps
  * @param {boolean} force - Do not check the SIZE_LIMIT and rotate everytime.
  */
-function proceed_app(app, force) {
-  // Check all log path
-  // Note: If same file is defined for multiple purposes, it will be processed once only.
-  if (app.pm2_env.pm_out_log_path) {
-    proceed_file(app.pm2_env.pm_out_log_path, force);
-  }
-  if (app.pm2_env.pm_err_log_path && app.pm2_env.pm_err_log_path !== app.pm2_env.pm_out_log_path) {
-    proceed_file(app.pm2_env.pm_err_log_path, force);
-  }
-  if (app.pm2_env.pm_log_path && app.pm2_env.pm_log_path !== app.pm2_env.pm_out_log_path && app.pm2_env.pm_log_path !== app.pm2_env.pm_err_log_path) {
-    proceed_file(app.pm2_env.pm_log_path, force);
-  }
+function proceed_apps(apps, force) {
+  var seen = {};
+  apps.forEach(function(app) {
+    // if its a module and the rotate of module is disabled, ignore
+    if (typeof(app.pm2_env.axm_options.isModule) !== 'undefined' && !ROTATE_MODULE) return;
+
+    [app.pm2_env.pm_out_log_path, app.pm2_env.pm_err_log_path, app.pm2_env.pm_log_path].forEach(function(file) {
+      if (!file || seen[file]) return;
+      seen[file] = true;
+      proceed_file(file, force);
+    });
+  });
 }
 
 // Connect to local PM2
@@ -204,20 +206,8 @@ pm2.connect(function(err) {
     // get list of process managed by pm2
     pm2.list(function(err, apps) {
       if (err) return console.error(err.stack || err);
-
-      var appMap = {};
       // rotate log that are bigger than the limit
-      apps.forEach(function(app) {
-          // if its a module and the rotate of module is disabled, ignore
-          if (typeof(app.pm2_env.axm_options.isModule) !== 'undefined' && !ROTATE_MODULE) return ;
-
-          // if apps instances are multi and one of the instances has rotated, ignore
-          if(app.pm2_env.instances > 1 && appMap[app.name]) return;
-          
-          appMap[app.name] = app;
-          
-          proceed_app(app, false);
-      });
+      proceed_apps(apps, false);
     });
 
     // rotate pm2 log
@@ -229,22 +219,10 @@ pm2.connect(function(err) {
   scheduler.scheduleJob(ROTATE_CRON, function () {
     // get list of process managed by pm2
     pm2.list(function(err, apps) {
-        if (err) return console.error(err.stack || err);
-
-        var appMap = {};
-        // force rotate for each app
-        apps.forEach(function(app) {
-          // if its a module and the rotate of module is disabled, ignore
-          if (typeof(app.pm2_env.axm_options.isModule) !== 'undefined' && !ROTATE_MODULE) return ;
-
-          // if apps instances are multi and one of the instances has rotated, ignore
-          if(app.pm2_env.instances > 1 && appMap[app.name]) return;
-
-          appMap[app.name] = app;
-
-          proceed_app(app, true);
-        });
-      });
+      if (err) return console.error(err.stack || err);
+      // force rotate for each app
+      proceed_apps(apps, true);
+    });
   });
 });
 

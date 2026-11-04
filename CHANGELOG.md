@@ -1,3 +1,7 @@
+# 3.0.1
+
+- [#143] rotate logs of every cluster instance
+
 
 # 3.0.0
 
