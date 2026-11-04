@@ -11,7 +11,7 @@
     "pmx": "latest"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test --test-concurrency=1 test/e2e.test.js"
   },
   "author": "Joni SHKURTI",
   "repository": {
@@ -27,7 +27,7 @@
     {
       "name": "pm2-logrotate",
       "script": "app.js",
-      "max_memory_restart" : "500M"
+      "max_memory_restart": "500M"
     }
   ],
   "config": {
