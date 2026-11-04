@@ -71,16 +71,19 @@ function get_limit_size() {
 
 function delete_old(file) {
   if (file === "/dev/null") return;
-  var fileBaseName = path.basename(file, '.log') + "__";
+  var ext = path.extname(file);
+  var fileBaseName = path.basename(file, ext) + "__";
   var dirName = path.dirname(file);
 
   fs.readdir(dirName, function(err, files) {
     var i, len;
     if (err) return pmx.notify(err);
 
+    // archives of this file only: app.out and app.err share the same prefix
     var rotated_files = [];
     for (i = 0, len = files.length; i < len; i++) {
-      if (files[i].startsWith(fileBaseName))
+      if (files[i].startsWith(fileBaseName) &&
+          (files[i].endsWith(ext) || files[i].endsWith(ext + '.gz')))
         rotated_files.push(files[i]);
     }
     rotated_files.sort().reverse();
@@ -113,7 +116,9 @@ function proceed(file) {
       // use default
     }
   }
-  var final_name = file.substr(0, file.length - 4) + '__' + final_time + '.log';
+  // keep the original extension: app.err -> app__<time>.err
+  var ext = path.extname(file);
+  var final_name = file.slice(0, file.length - ext.length) + '__' + final_time + ext;
   // a copy can take longer than WORKER_INTERVAL: never rotate a file twice at once
   if (ROTATING[file]) return;
   ROTATING[file] = true;
