@@ -6,6 +6,7 @@ const { execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const ROOT = path.resolve(__dirname, '..');
 const PM2_HOME = '/private/tmp/pm2_lr';
@@ -92,6 +93,9 @@ test('compress: true produces gzip archives', async () => {
   const files = await waitFor(() => archives('gz-out').length > 0 && archives('gz-out'));
   assert.ok(files, 'no archive created');
   assert.ok(files.every((f) => f.endsWith('.gz')), 'not compressed: ' + files.join(', '));
+  await sleep(500);
+  const content = zlib.gunzipSync(fs.readFileSync(path.join(LOGS, files[0]))).toString();
+  assert.match(content, /^x+\n/);
 });
 
 test('rotateModule: false skips modules but still rotates apps', async () => {

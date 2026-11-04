@@ -1,6 +1,7 @@
 # 3.0.1
 
 - [#143] rotate logs of every cluster instance
+- [#210] fix `compress` and `rotateModule` ignored when set
 
 
 # 3.0.0
